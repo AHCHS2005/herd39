@@ -17,13 +17,33 @@
 </style>
 </head>
 <body>
-<iframe id="app" title="The Herd '39" allow="clipboard-write"></iframe>
+<!-- "credentialless" loads the app without the visitor's Google sign-ins. That avoids Google's
+     "Sorry, unable to open the file" error for people signed in to several Google accounts. -->
+<iframe id="app" title="The Herd '39" credentialless allow="clipboard-write"></iframe>
 <script>
   /* ONLY EDIT THIS LINE: paste your Web app URL (ends in /exec). */
   var EXEC_URL = 'https://script.google.com/macros/s/AKfycbzrl5wcC6Fl1qLlipe__1f5ttn8-w00ogUT3BmrgTX38HLgwEXQVbhB-8uMVlvF7a_D8A/exec';
 
-  /* Passes the invite key, profile and edit codes (?k=, ?p=, ?e=) through to the app. */
-  document.getElementById('app').src = EXEC_URL + location.search;
+  /* The app saves "who am I on this phone" here, on herd39's own address, because the app's
+     own storage is wiped between visits when loaded without sign-in cookies. */
+  var KEY = 'herdStore';
+  function load() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+  function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
+
+  window.addEventListener('message', function (ev) {
+    if (!/\.googleusercontent\.com$/.test(new URL(ev.origin).hostname)) return; // only the app may write
+    var m = ev.data && ev.data.herdStore;
+    if (!m || !/^(key|me|token|seen)$/.test(m.k)) return;
+    var o = load();
+    if (m.v === null || m.v === '') delete o[m.k]; else o[m.k] = String(m.v).replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
+    save(o);
+  });
+
+  /* Pass the link's codes (?k=, ?p=, ?e=) through, and fill in what this phone remembers. */
+  var q = new URLSearchParams(location.search), o = load();
+  if (!q.get('k') && o.key) q.set('k', o.key);
+  if (o.me) q.set('st', [o.me, o.token || '', o.seen ? '1' : ''].join('.'));
+  document.getElementById('app').src = EXEC_URL + (q.toString() ? '?' + q.toString() : '');
 </script>
 </body>
 </html>
